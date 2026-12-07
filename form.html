@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemeriksaan Kelayakan Beasiswa</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f2f2f2;color:#222;margin:0;font-size:15px}
+header{background:#1f3a5f;color:#fff;padding:14px 16px}
+header h1{font-size:18px;margin:0}header span{font-size:12px;opacity:.8}
+main{max-width:640px;margin:16px auto;padding:0 12px}
+section{background:#fff;border:1px solid #ccc;padding:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid #ddd}
+label{display:block;margin:10px 0 3px;font-weight:bold;font-size:13px}
+small{color:#666;font-weight:normal}
+input,select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #999;font-size:15px;background:#fff}
+button{margin-top:14px;padding:10px 18px;background:#1f3a5f;color:#fff;border:0;font-size:15px;cursor:pointer}
+button.l{background:#fff;color:#1f3a5f;border:1px solid #1f3a5f;margin-left:6px}
+.hasil{padding:10px;font-weight:bold;font-size:16px;border-left:5px solid}
+.ya{background:#eaf5ea;border-color:#2e7d32;color:#1b5e20}.tdk{background:#fbeaea;border-color:#c62828;color:#8e1b1b}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border:1px solid #ccc;padding:6px;text-align:left}th{background:#eee}
+tr.hit td{background:#fff8d6}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+pre{background:#f7f7f7;border:1px solid #ddd;padding:8px;overflow:auto;font-size:12px;margin:0}
+.k{font-size:12px;color:#555}
+</style>
+</head>
+<body>
+<header><h1>Pemeriksaan Kelayakan Beasiswa</h1><span>Berdasarkan nilai akademik, kondisi ekonomi, dan prestasi</span></header>
+<main>
+<section>
+<h2>Data Mahasiswa</h2>
+<label>Nama lengkap</label>
+<input id="nama" type="text" placeholder="contoh: Budi Santoso">
+<label>IPK <small>(skala 0 - 4)</small></label>
+<input id="ipk" type="number" step="0.01" min="0" max="4" inputmode="decimal" placeholder="contoh: 3.45">
+<label>Penghasilan orang tua per bulan <small>(dalam juta rupiah)</small></label>
+<input id="penghasilan" type="number" step="0.1" min="0" inputmode="decimal" placeholder="contoh: 2.5">
+<label>Jumlah tanggungan keluarga</label>
+<input id="tanggungan" type="number" step="1" min="0" max="15" inputmode="numeric" placeholder="contoh: 3">
+<label>Prestasi tertinggi</label>
+<select id="prestasi"><option value="0">Tidak ada</option><option value="1">Tingkat kampus</option><option value="2">Tingkat provinsi / regional</option><option value="3">Tingkat nasional / internasional</option></select>
+<button onclick="periksa()">Periksa</button><button class="l" onclick="reset()">Reset</button>
+<div id="err" style="color:#c62828;margin-top:8px"></div>
+</section>
+
+<section id="hasilBox" style="display:none">
+<h2>Hasil</h2>
+<div id="hasil" class="hasil"></div>
+<p class="k" id="ket"></p>
+<h3 style="font-size:14px;margin:14px 0 4px">Aturan yang dilalui</h3>
+<ol id="aturan"></ol>
+</section>
+
+</main>
+<script>
+const MODEL_TERTANAM={"pohon":{"fitur":"ipk","batas":3.115,"n":320,"kiri":{"fitur":"penghasilan","batas":3.45,"n":180,"kiri":{"fitur":"prestasi","batas":1.5,"n":55,"kiri":{"fitur":"ipk","batas":2.895,"n":37,"kiri":{"leaf":true,"kelas":0,"n":28,"layak":8},"kanan":{"leaf":true,"kelas":1,"n":9,"layak":8}},"kanan":{"fitur":"ipk","batas":2.66,"n":18,"kiri":{"leaf":true,"kelas":1,"n":8,"layak":6},"kanan":{"leaf":true,"kelas":1,"n":10,"layak":10}}},"kanan":{"fitur":"prestasi","batas":0.5,"n":125,"kiri":{"leaf":true,"kelas":0,"n":49,"layak":0},"kanan":{"fitur":"penghasilan","batas":7.75,"n":76,"kiri":{"leaf":true,"kelas":0,"n":56,"layak":13},"kanan":{"leaf":true,"kelas":0,"n":20,"layak":0}}}},"kanan":{"fitur":"penghasilan","batas":4.55,"n":140,"kiri":{"fitur":"ipk","batas":3.33,"n":65,"kiri":{"fitur":"penghasilan","batas":2.6,"n":18,"kiri":{"leaf":true,"kelas":1,"n":10,"layak":10},"kanan":{"leaf":true,"kelas":1,"n":8,"layak":6}},"kanan":{"leaf":true,"kelas":1,"n":47,"layak":47}},"kanan":{"fitur":"prestasi","batas":1.5,"n":75,"kiri":{"fitur":"penghasilan","batas":7.0,"n":52,"kiri":{"leaf":true,"kelas":1,"n":25,"layak":16},"kanan":{"leaf":true,"kelas":0,"n":27,"layak":5}},"kanan":{"leaf":true,"kelas":1,"n":23,"layak":23}}}},"akurasi":0.9125,"n_latih":320,"n_uji":80,"pentingnya":{"ipk":0.403,"penghasilan":0.382,"tanggungan":0.0,"prestasi":0.215}};
+let M=null;
+const NAMA={ipk:"IPK",penghasilan:"Penghasilan orang tua (juta)",tanggungan:"Tanggungan",prestasi:"Prestasi (0-3)"};
+fetch("model.json").then(r=>r.json()).then(m=>{M=m}).catch(()=>{M=MODEL_TERTANAM});
+function periksa(){
+ err.textContent="";
+ if(!M){err.textContent="Model belum termuat, coba lagi.";return}
+ const nm=nama.value.trim();
+ if(!nm){err.textContent="Nama lengkap harus diisi.";return}
+ const x={ipk:parseFloat(ipk.value),penghasilan:parseFloat(penghasilan.value),tanggungan:parseInt(tanggungan.value),prestasi:parseInt(prestasi.value)};
+ if(isNaN(x.ipk)||x.ipk<0||x.ipk>4){err.textContent="IPK harus diisi antara 0 sampai 4.";return}
+ if(isNaN(x.penghasilan)||x.penghasilan<0){err.textContent="Penghasilan orang tua harus diisi (0 atau lebih).";return}
+ if(isNaN(x.tanggungan)||x.tanggungan<0){err.textContent="Jumlah tanggungan harus diisi (0 atau lebih).";return}
+ let n=M.pohon,langkah=[];
+ while(!n.leaf){const kiri=x[n.fitur]<=n.batas;
+  langkah.push(NAMA[n.fitur]+" = "+x[n.fitur]+" ("+(kiri?"kurang dari atau sama dengan ":"lebih dari ")+n.batas+")");
+  n=kiri?n.kiri:n.kanan;}
+ hasilBox.style.display="block";
+ hasil.className="hasil "+(n.kelas?"ya":"tdk");
+ hasil.textContent=nm+": "+(n.kelas?"LAYAK menerima beasiswa":"TIDAK LAYAK menerima beasiswa");
+ ket.textContent="Pada kelompok data yang sama dengan mahasiswa ini, "+n.layak+" dari "+n.n+" dinyatakan layak.";
+ aturan.innerHTML=langkah.map(s=>"<li>"+s+"</li>").join("");
+ hasilBox.scrollIntoView({behavior:"smooth"});
+}
+function reset(){["nama","ipk","penghasilan","tanggungan"].forEach(i=>document.getElementById(i).value="");prestasi.value=0;hasilBox.style.display="none";err.textContent=""}
+</script>
+</body>
+</html>
